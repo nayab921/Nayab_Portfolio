@@ -4,15 +4,22 @@
   const root = document.documentElement;
   const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-  /* Time in Pakistan */
-  const showTime = () => {
-    $('#clock').textContent = new Date().toLocaleTimeString('en-GB', { timeZone: 'Asia/Karachi', hour: '2-digit', minute: '2-digit' }) + ' in Pakistan';
+  /* Time in Pakistan and in the city the globe is pointing at */
+  const time = zone => new Date().toLocaleTimeString('en-GB', { timeZone: zone, hour: '2-digit', minute: '2-digit' });
+  const hours = zone => {
+    const at = z => Date.parse(new Date().toLocaleString('en-US', { timeZone: z }));
+    return Math.round((at('Asia/Karachi') - at(zone)) / 9e5) / 4;
   };
-  showTime();
-  setInterval(showTime, 15000);
-
-  /* The skills stop turning while they are off screen */
-  new IntersectionObserver(([e]) => $('#orbit').classList.toggle('away', !e.isIntersecting)).observe($('#orbit'));
+  const showZones = city => {
+    const h = hours(city.zone), n = Math.abs(h);
+    $('#here').textContent = $('#clock').textContent = time('Asia/Karachi') + ' in Pakistan';
+    $('#there').textContent = `${time(city.zone)} in ${city.name}, ${n} ${n === 1 ? 'hour' : 'hours'} ${h > 0 ? 'behind' : 'ahead'}`;
+  };
+  const globe = startGlobe($('#globe'), still, city => {
+    if (still) return showZones(city);
+    $('#there').classList.add('swap');
+    setTimeout(() => { showZones(city); $('#there').classList.remove('swap'); }, 300);
+  });
 
   /* Light and dark */
   const mode = $('#mode');
@@ -20,6 +27,7 @@
     root.dataset.mode = m;
     mode.setAttribute('aria-pressed', m === 'dark');
     $('meta[name=theme-color]').content = getComputedStyle(root).getPropertyValue('--bg').trim();
+    globe.colours();
   };
   setMode(root.dataset.mode);
   mode.addEventListener('click', () => {
